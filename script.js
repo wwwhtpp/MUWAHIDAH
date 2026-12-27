@@ -84,7 +84,7 @@ window.addEventListener("scroll", function() {
 
 const elements =
     document.querySelectorAll(
-        ".product, .intro, .brand-text, .size-section, .contact"
+        ".product, .intro, .brand-text, .contact"
     );
 
 const observer =
@@ -126,10 +126,13 @@ elements.forEach(function(element) {
 });
 let cart = [];
 
-function addToCart(name, price, size) {
+// Paste the Apps Script Web App URL here after deploying it from your order sheet.
+const ORDER_ENDPOINT = "https://script.google.com/macros/s/AKfycbxJayrnzQAfYYmZJk5qd5QkVU5v2q9EQYgFZACp_fxYiQ9AmFsuqGIUOrC9VdUGewTI/exec";
+
+function addToCart(name, price = null) {
 
     const existingProduct =
-        cart.find(item => item.name === name && item.size === size);
+        cart.find(item => item.name === name);
 
     if (existingProduct) {
 
@@ -140,7 +143,6 @@ function addToCart(name, price, size) {
         cart.push({
             name: name,
             price: price,
-            size: size,
             quantity: 1
         });
 
@@ -167,13 +169,13 @@ function updateCart() {
 
     cartItems.innerHTML = "";
 
-    let total = 0;
     let count = 0;
+    let hasUnpricedItems = false;
 
     cart.forEach((item, index) => {
 
-        total += item.price * item.quantity;
         count += item.quantity;
+        if (item.price === null) hasUnpricedItems = true;
 
         cartItems.innerHTML += `
 
@@ -183,9 +185,7 @@ function updateCart() {
 
                     <h3>${item.name}</h3>
 
-                    <p>
-                        Size: ${item.size} · ${item.price} DH × ${item.quantity}
-                    </p>
+                    <p>${item.price === null ? "Price to confirm" : `${item.price} DH`} · Qty ${item.quantity}</p>
 
                 </div>
 
@@ -205,8 +205,7 @@ function updateCart() {
 
     cartCount.textContent = count;
 
-    cartTotal.textContent =
-        total + " DH";
+    cartTotal.textContent = hasUnpricedItems ? "To confirm" : "0 DH";
 }
 
 
@@ -255,34 +254,41 @@ function checkoutWhatsApp(event) {
 
     const customer = new FormData(form);
 
-    let message =
-        "Hello, I would like to place an order:\n\n" +
-        `Name: ${customer.get("name")}\n` +
-        `Phone: ${customer.get("phone")}\n` +
-        `City: ${customer.get("city")}\n` +
-        `Address: ${customer.get("address")}\n\n` +
-        "Order:\n";
+    const order = {
+        name: customer.get("name"),
+        phone: customer.get("phone"),
+        city: customer.get("city"),
+        address: customer.get("address"),
+        items: cart.map(item => ({ name: item.name, quantity: item.quantity })),
+        submittedAt: new Date().toISOString()
+    };
 
-    let total = 0;
+    const submitButton = form.querySelector("[type='submit']");
+    submitButton.disabled = true;
+    submitButton.textContent = "SENDING...";
 
-    cart.forEach(item => {
-
-        message +=
-            `• ${item.name} (Size ${item.size}) — ${item.quantity} × ${item.price} DH\n`;
-
-        total += item.price * item.quantity;
-
-    });
-
-    message +=
-        `\nTotal: ${total} DH`;
-
-    const phone = "212650527938";
-
-    const url =
-        `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
-
-    window.open(url, "_blank");
+    fetch(ORDER_ENDPOINT, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(order)
+    })
+        .then(() => {
+            alert("Thank you! Your request was sent. We will contact you to confirm availability and prices.");
+            cart = [];
+            updateCart();
+            form.reset();
+            form.hidden = true;
+            document.getElementById("checkoutBtn").hidden = false;
+            document.getElementById("cartOverlay").classList.remove("active");
+        })
+        .catch(() => {
+            alert("We couldn't send your request. Please try again or contact us on WhatsApp.");
+        })
+        .finally(() => {
+            submitButton.disabled = false;
+            submitButton.textContent = "SEND ORDER REQUEST";
+        });
 }
 
 
