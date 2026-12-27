@@ -232,7 +232,7 @@ function startCheckout() {
 }
 
 
-function checkoutWhatsApp(event) {
+function submitOrder(event) {
 
     event.preventDefault();
 
@@ -310,7 +310,7 @@ document
 
 document
     .getElementById("orderForm")
-    .addEventListener("submit", checkoutWhatsApp);
+    .addEventListener("submit", submitOrder);
 
 
 document
